@@ -37,6 +37,9 @@ jobs:
           curl -fs localhost:8000/health
           docker logs la
           docker rm -f la
+      - name: Scan image for vulnerabilities (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 log-analyzer:ci
 
   k8s-manifests:
     runs-on: ubuntu-latest
