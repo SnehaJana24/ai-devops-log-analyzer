@@ -1,4 +1,4 @@
-[![CI](https://github.com/SnehaJana24/ai-incident-log-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SnehaJana24/ai-incident-log-analyzer/actions)
+[![CI](https://github.com/SnehaJana24/ai-devops-log-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SnehaJana24/ai-devops-log-analyzer/actions)
 
 # AI DevOps Log Analyzer
 
