@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI DevOps Log Analyzer</title>
+    <style>
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 20px 16px;
+        background: #f6f7f9;
+        color: #16181d;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0f1115;
+          color: #e8eaee;
+        }
+        textarea,
+        pre {
+          background: #10131a !important;
+          color: #e8eaee !important;
+        }
+      }
+      textarea {
+        width: 100%;
+        min-height: 200px;
+        font:
+          12.5px ui-monospace,
+          Menlo,
+          monospace;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #8884;
+      }
+      pre {
+        background: #eef1f5;
+        padding: 10px;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+      button {
+        font: inherit;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 0;
+        background: #2f6df6;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      .err {
+        color: #c62828;
+      }
+      h3 {
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>AI DevOps Log Analyzer</h1>
+    <textarea id="logs" placeholder="Paste logs here…"></textarea>
+    <p>
+      <select id="ctx">
+        <option>Kubernetes</option>
+        <option>Docker</option>
+        <option>Nginx</option>
+        <option>CI/CD pipeline</option>
+      </select>
+      <button id="go">Analyze</button>
+    </p>
+    <div id="out"></div>
+    <script>
+      const out = document.getElementById("out");
+      const add = (tag, text, parent = out) => {
+        const e = document.createElement(tag);
+        e.textContent = text;
+        parent.append(e);
+        return e;
+      };
+      document.getElementById("go").onclick = async (ev) => {
+        const btn = ev.target,
+          logs = document.getElementById("logs").value.trim();
+        if (!logs) return;
+        btn.disabled = true;
+        out.replaceChildren();
+        add("p", "Analyzing…");
+        try {
+          const r = await fetch("/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              logs,
+              context: document.getElementById("ctx").value,
+            }),
+          });
+          const d = await r.json();
+          out.replaceChildren();
+          if (!r.ok) {
+            add("p", d.detail || "Request failed").className = "err";
+            return;
+          }
+          add("h3", "Level counts");
+          add("pre", JSON.stringify(d.scan.counts));
+          if (d.scan.components.length) {
+            add("h3", "Noisiest components");
+            add(
+              "pre",
+              d.scan.components.map((c) => `${c.count}  ${c.name}`).join("\n"),
+            );
+          }
+          if (d.scan.top_patterns.length) {
+            add("h3", "Top repeating problems");
+            add(
+              "pre",
+              d.scan.top_patterns
+                .map((q) => `${q.count}x ${q.level}  ${q.pattern}`)
+                .join("\n"),
+            );
+          }
+          if (d.warning) add("p", d.warning);
+          if (d.provider) add("p", "AI provider: " + d.provider);
+          const nr = Object.values(d.redactions || {}).reduce(
+            (a, b) => a + b,
+            0,
+          );
+          if (nr)
+            add("p", `🔒 ${nr} secret(s) masked before sending to the AI`);
+          const g = d.diagnosis;
+          if (!g) return;
+          add("h3", "Severity: " + g.severity);
+          add("p", g.summary);
+          add("h3", "Root causes");
+          (g.root_causes || []).forEach((c) => {
+            add("b", `${c.title} (${c.confidence})`);
+            add("p", c.explanation);
+            if (c.evidence) add("pre", c.evidence);
+          });
+          add("h3", "Fixes");
+          (g.fixes || []).forEach((f) => {
+            add("b", f.title);
+            add("p", f.details);
+            if (f.command) add("pre", f.command);
+          });
+        } catch (e) {
+          out.replaceChildren();
+          add("p", "Error: " + e.message).className = "err";
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>

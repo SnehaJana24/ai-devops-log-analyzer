@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: log-analyzer
+  namespace: log-analyzer
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: log-analyzer.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: log-analyzer
+                port: {number: 80}
